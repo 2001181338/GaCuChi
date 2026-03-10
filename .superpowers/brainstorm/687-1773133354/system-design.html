@@ -1,0 +1,127 @@
+<h2>Thiết kế hệ thống POS — Cửa hàng gà</h2>
+<p class="subtitle">Kiến trúc tổng thể — xác nhận trước khi sang phần tiếp theo</p>
+
+<div class="section">
+  <h3>Sơ đồ kiến trúc</h3>
+  <div style="background:#1a1a2e;border-radius:12px;padding:24px;font-family:monospace;font-size:13px;line-height:2;color:#e0e0e0">
+    <div style="display:grid;grid-template-columns:1fr 60px 1fr 60px 1fr;gap:8px;align-items:center;text-align:center">
+      <div style="background:#0f3460;border:2px solid #e94560;border-radius:8px;padding:12px">
+        <div style="color:#e94560;font-weight:bold;margin-bottom:4px">🌐 BLAZOR WASM</div>
+        <div style="font-size:11px;color:#aaa">Chạy trong trình duyệt</div>
+        <div style="margin-top:8px;font-size:11px">• Màn hình bán hàng<br>• Quản lý sản phẩm<br>• Lịch sử hóa đơn</div>
+      </div>
+      <div style="color:#e94560;font-size:20px">⇄<br><span style="font-size:10px">HTTP<br>SignalR</span></div>
+      <div style="background:#0f3460;border:2px solid #16213e;border-radius:8px;padding:12px">
+        <div style="color:#4ecca3;font-weight:bold;margin-bottom:4px">⚙️ .NET 9 WEB API</div>
+        <div style="font-size:11px;color:#aaa">localhost:5000</div>
+        <div style="margin-top:8px;font-size:11px">• ProductsController<br>• InvoicesController<br>• ScaleHub (SignalR)<br>• PrintController</div>
+      </div>
+      <div style="color:#4ecca3;font-size:20px">⇄<br><span style="font-size:10px">SQL</span></div>
+      <div style="background:#0f3460;border:2px solid #16213e;border-radius:8px;padding:12px">
+        <div style="color:#4ecca3;font-weight:bold;margin-bottom:4px">🗄️ SQL SERVER</div>
+        <div style="font-size:11px;color:#aaa">LocalDB / Express</div>
+        <div style="margin-top:8px;font-size:11px">• Products<br>• Invoices<br>• InvoiceItems</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 60px 1fr;gap:8px;align-items:center;text-align:center;margin-top:16px;max-width:500px;margin-left:auto;margin-right:auto">
+      <div style="background:#0f3460;border:2px solid #f5a623;border-radius:8px;padding:12px">
+        <div style="color:#f5a623;font-weight:bold;margin-bottom:4px">⚖️ CÂN ĐIỆN TỬ</div>
+        <div style="font-size:11px;color:#aaa">RS232 / COM port</div>
+        <div style="margin-top:8px;font-size:11px">Format: <code>1.250\r\n</code></div>
+      </div>
+      <div style="color:#f5a623;font-size:20px">→<br><span style="font-size:10px">Serial</span></div>
+      <div style="background:#0f3460;border:2px solid #f5a623;border-radius:8px;padding:12px">
+        <div style="color:#f5a623;font-weight:bold;margin-bottom:4px">🔄 SCALE BACKGROUND SERVICE</div>
+        <div style="font-size:11px;color:#aaa">IHostedService trong API</div>
+        <div style="margin-top:8px;font-size:11px">Đọc liên tục → push SignalR</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 60px 1fr;gap:8px;align-items:center;text-align:center;margin-top:16px;max-width:500px;margin-left:auto;margin-right:auto">
+      <div style="background:#0f3460;border:2px solid #9b59b6;border-radius:8px;padding:12px">
+        <div style="color:#9b59b6;font-weight:bold;margin-bottom:4px">🖨️ MÁY IN K80</div>
+        <div style="font-size:11px;color:#aaa">USB / Windows Printer</div>
+        <div style="margin-top:8px;font-size:11px">ESC/POS commands</div>
+      </div>
+      <div style="color:#9b59b6;font-size:20px">←<br><span style="font-size:10px">Raw Print</span></div>
+      <div style="background:#0f3460;border:2px solid #9b59b6;border-radius:8px;padding:12px">
+        <div style="color:#9b59b6;font-weight:bold;margin-bottom:4px">🖨️ PRINT SERVICE</div>
+        <div style="font-size:11px;color:#aaa">Trong .NET API</div>
+        <div style="margin-top:8px;font-size:11px">ESC/POS builder → RawPrint</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>Cấu trúc dự án .NET 9</h3>
+  <div style="background:#1e1e1e;border-radius:8px;padding:16px;font-family:monospace;font-size:12px;color:#d4d4d4;line-height:1.8">
+    <div style="color:#569cd6">ChickenPOS/</div>
+    <div style="padding-left:16px">
+      <div style="color:#4ec9b0">ChickenPOS.API/</div>
+      <div style="padding-left:16px;color:#aaa">
+        Controllers/ (Products, Invoices, Print, Scale)<br>
+        Hubs/ (ScaleHub.cs — SignalR)<br>
+        Services/ (ScaleBackgroundService, PrintService)<br>
+        Models/ (Product, Invoice, InvoiceItem)<br>
+        Data/ (AppDbContext, Migrations)<br>
+        Program.cs
+      </div>
+      <div style="color:#4ec9b0;margin-top:8px">ChickenPOS.Client/</div>
+      <div style="padding-left:16px;color:#aaa">
+        Pages/ (BanHang.razor, SanPham.razor, LichSu.razor)<br>
+        Components/ (HoaDon.razor, DanhSachSanPham.razor)<br>
+        Services/ (ScaleService, ApiService)<br>
+        Program.cs
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>Màn hình chính — Bán hàng</h3>
+  <div class="mockup">
+    <div class="mockup-header">Màn hình bán hàng (BanHang.razor)</div>
+    <div class="mockup-body" style="padding:0">
+      <div style="background:#2d2d2d;color:white;padding:8px 16px;font-size:13px;display:flex;justify-content:space-between">
+        <span>🐔 POS Cửa Hàng Gà</span>
+        <span id="clock">10/03/2026 14:30</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;min-height:300px">
+        <div style="border-right:2px solid #ddd;padding:16px">
+          <div style="font-weight:bold;margin-bottom:8px;color:#555">CHỌN SẢN PHẨM</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div class="mock-button" style="padding:12px;text-align:center;border-radius:8px">🦵 Đùi gà<br><small>85.000đ/kg</small></div>
+            <div class="mock-button" style="padding:12px;text-align:center;border-radius:8px">🍗 Cánh gà<br><small>75.000đ/kg</small></div>
+            <div class="mock-button" style="padding:12px;text-align:center;border-radius:8px">🐾 Chân gà<br><small>45.000đ/kg</small></div>
+            <div class="mock-button" style="padding:12px;text-align:center;border-radius:8px">+ Thêm...</div>
+          </div>
+          <div style="margin-top:16px;padding:12px;background:#fff3cd;border-radius:8px;text-align:center">
+            <div style="font-size:12px;color:#666">⚖️ CÂN HIỆN TẠI</div>
+            <div style="font-size:32px;font-weight:bold;color:#e74c3c">1.250 kg</div>
+            <div style="font-size:12px;color:#666">Đặt hàng lên cân → nhấn "Thêm vào đơn"</div>
+          </div>
+          <div class="mock-button" style="margin-top:8px;width:100%;text-align:center;background:#27ae60;color:white;padding:10px;border-radius:8px">✅ Thêm vào đơn hàng</div>
+        </div>
+        <div style="padding:16px">
+          <div style="font-weight:bold;margin-bottom:8px;color:#555">ĐƠN HÀNG HIỆN TẠI</div>
+          <table style="width:100%;font-size:12px;border-collapse:collapse">
+            <tr style="background:#f5f5f5"><th style="padding:4px;text-align:left">Sản phẩm</th><th>KG</th><th>Đơn giá</th><th>Thành tiền</th><th></th></tr>
+            <tr style="border-bottom:1px solid #eee"><td style="padding:4px">Đùi gà</td><td style="text-align:center">1.250</td><td style="text-align:right">85.000</td><td style="text-align:right">106.250</td><td style="text-align:center;color:red">✕</td></tr>
+            <tr style="border-bottom:1px solid #eee"><td style="padding:4px">Cánh gà</td><td style="text-align:center">0.800</td><td style="text-align:right">75.000</td><td style="text-align:right">60.000</td><td style="text-align:center;color:red">✕</td></tr>
+          </table>
+          <div style="margin-top:16px;text-align:right;font-size:18px;font-weight:bold;color:#e74c3c">
+            TỔNG: 166.250đ
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px">
+            <div class="mock-button" style="text-align:center;padding:10px;border-radius:8px;color:#e74c3c;border-color:#e74c3c">🗑️ Hủy đơn</div>
+            <div class="mock-button" style="text-align:center;padding:10px;border-radius:8px;background:#2980b9;color:white">🖨️ In hóa đơn</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="subtitle" style="margin-top:24px">Thiết kế này trông ổn chưa? Bạn có muốn thay đổi gì không?</p>

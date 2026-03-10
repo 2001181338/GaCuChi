@@ -1,0 +1,63 @@
+<h2>Kiến trúc hệ thống — Chọn phương án</h2>
+<p class="subtitle">3 cách tổ chức backend + frontend + serial port cho hệ thống POS</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Blazor WASM + .NET API + Background Service</h3>
+      <p><strong>Cấu trúc:</strong> Blazor WASM chạy trong trình duyệt → gọi .NET 9 Web API → API đọc cân qua <code>IHostedService</code> (BackgroundService) → đẩy dữ liệu cân qua SignalR hub</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>Ưu điểm</h4><ul>
+          <li>Tách biệt rõ ràng: UI / API / Scale Service</li>
+          <li>Scale đọc liên tục bằng BackgroundService</li>
+          <li>SignalR tự động đẩy cân lên UI mà không cần polling</li>
+          <li>Dễ mở rộng sau này</li>
+        </ul></div>
+        <div class="cons"><h4>Nhược điểm</h4><ul>
+          <li>Phức tạp hơn một chút (3 thành phần)</li>
+          <li>Cần cài đặt SignalR client trong Blazor</li>
+        </ul></div>
+      </div>
+      <p class="label">⭐ Khuyến nghị</p>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Blazor WASM + .NET API (Polling cân)</h3>
+      <p><strong>Cấu trúc:</strong> Blazor WASM → gọi REST API mỗi 500ms để lấy giá trị cân mới nhất → API đọc serial port theo yêu cầu</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>Ưu điểm</h4><ul>
+          <li>Đơn giản hơn, không cần SignalR</li>
+          <li>Dễ debug</li>
+        </ul></div>
+        <div class="cons"><h4>Nhược điểm</h4><ul>
+          <li>Polling gây tải mạng nhỏ liên tục</li>
+          <li>Độ trễ hiển thị cân ~500ms</li>
+          <li>Serial port có thể bị tranh chấp nếu nhiều request cùng lúc</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Monolith: Blazor Server-side Rendering + API trong cùng project</h3>
+      <p><strong>Cấu trúc:</strong> Một project .NET duy nhất chứa cả Blazor WASM tĩnh + Web API + Serial Service, deploy cùng một exe</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>Ưu điểm</h4><ul>
+          <li>Deploy đơn giản nhất (1 file exe)</li>
+          <li>Không cần cấu hình CORS</li>
+          <li>Phù hợp shop nhỏ, không cần scale</li>
+        </ul></div>
+        <div class="cons"><h4>Nhược điểm</h4><ul>
+          <li>Tất cả trong một project → khó tách sau này</li>
+          <li>Vẫn cần polling hoặc SignalR cho cân</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+</div>

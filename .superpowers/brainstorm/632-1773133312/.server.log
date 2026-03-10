@@ -1,0 +1,24 @@
+node:internal/modules/cjs/loader:1205
+  throw err;
+  ^
+
+Error: Cannot find module 'express'
+Require stack:
+- C:\Users\ThinNguyen\.claude\plugins\cache\claude-plugins-official\superpowers\5.0.0\lib\brainstorm-server\index.js
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1202:15)
+    at Module._load (node:internal/modules/cjs/loader:1027:27)
+    at Module.require (node:internal/modules/cjs/loader:1290:19)
+    at require (node:internal/modules/helpers:188:18)
+    at Object.<anonymous> (C:\Users\ThinNguyen\.claude\plugins\cache\claude-plugins-official\superpowers\5.0.0\lib\brainstorm-server\index.js:1:17)
+    at Module._compile (node:internal/modules/cjs/loader:1455:14)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1534:10)
+    at Module.load (node:internal/modules/cjs/loader:1265:32)
+    at Module._load (node:internal/modules/cjs/loader:1081:12)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:187:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    'C:\\Users\\ThinNguyen\\.claude\\plugins\\cache\\claude-plugins-official\\superpowers\\5.0.0\\lib\\brainstorm-server\\index.js'
+  ]
+}
+
+Node.js v22.0.0

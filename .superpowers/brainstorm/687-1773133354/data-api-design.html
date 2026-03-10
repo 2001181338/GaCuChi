@@ -1,0 +1,131 @@
+<h2>Thiết kế Dữ liệu & API</h2>
+<p class="subtitle">Section 2 — Database schema, API endpoints, Scale & Print services</p>
+
+<div class="section">
+  <h3>Database Schema (SQL Server)</h3>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">
+    <div style="background:#1e1e1e;border-radius:8px;padding:16px;font-family:monospace;font-size:12px;color:#d4d4d4">
+      <div style="color:#4ec9b0;font-weight:bold;margin-bottom:8px">Products</div>
+      <div style="color:#569cd6">Id</div> <span style="color:#aaa">INT PK IDENTITY</span><br>
+      <div style="color:#569cd6">Name</div> <span style="color:#aaa">NVARCHAR(100)</span><br>
+      <div style="color:#569cd6">PricePerKg</div> <span style="color:#aaa">DECIMAL(18,2)</span><br>
+      <div style="color:#569cd6">IsActive</div> <span style="color:#aaa">BIT DEFAULT 1</span>
+    </div>
+    <div style="background:#1e1e1e;border-radius:8px;padding:16px;font-family:monospace;font-size:12px;color:#d4d4d4">
+      <div style="color:#4ec9b0;font-weight:bold;margin-bottom:8px">Invoices</div>
+      <div style="color:#569cd6">Id</div> <span style="color:#aaa">INT PK IDENTITY</span><br>
+      <div style="color:#569cd6">CreatedAt</div> <span style="color:#aaa">DATETIME2 DEFAULT NOW</span><br>
+      <div style="color:#569cd6">TotalAmount</div> <span style="color:#aaa">DECIMAL(18,2)</span><br>
+      <div style="color:#569cd6">Note</div> <span style="color:#aaa">NVARCHAR(200) NULL</span>
+    </div>
+    <div style="background:#1e1e1e;border-radius:8px;padding:16px;font-family:monospace;font-size:12px;color:#d4d4d4">
+      <div style="color:#4ec9b0;font-weight:bold;margin-bottom:8px">InvoiceItems</div>
+      <div style="color:#569cd6">Id</div> <span style="color:#aaa">INT PK IDENTITY</span><br>
+      <div style="color:#569cd6">InvoiceId</div> <span style="color:#aaa">INT FK → Invoices</span><br>
+      <div style="color:#569cd6">ProductId</div> <span style="color:#aaa">INT FK → Products</span><br>
+      <div style="color:#569cd6">ProductName</div> <span style="color:#aaa">NVARCHAR(100)*</span><br>
+      <div style="color:#569cd6">PricePerKg</div> <span style="color:#aaa">DECIMAL(18,2)*</span><br>
+      <div style="color:#569cd6">Weight</div> <span style="color:#aaa">DECIMAL(10,3)</span><br>
+      <div style="color:#569cd6">Subtotal</div> <span style="color:#aaa">DECIMAL(18,2)</span>
+      <div style="color:#f5a623;font-size:10px;margin-top:4px">* snapshot khi bán (giá có thể thay đổi)</div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>API Endpoints (.NET 9 Web API)</h3>
+  <div style="background:#1e1e1e;border-radius:8px;padding:16px;font-family:monospace;font-size:12px;color:#d4d4d4;line-height:2">
+    <div style="color:#4ec9b0">Products</div>
+    <div style="padding-left:16px">
+      <span style="color:#6fb3d2">GET</span>    /api/products<br>
+      <span style="color:#98c379">POST</span>   /api/products<br>
+      <span style="color:#f5a623">PUT</span>    /api/products/{id}<br>
+      <span style="color:#e74c3c">DELETE</span> /api/products/{id}
+    </div>
+    <div style="color:#4ec9b0;margin-top:8px">Invoices</div>
+    <div style="padding-left:16px">
+      <span style="color:#6fb3d2">GET</span>    /api/invoices?from=&amp;to=  <span style="color:#aaa">(lọc theo ngày)</span><br>
+      <span style="color:#6fb3d2">GET</span>    /api/invoices/{id}<br>
+      <span style="color:#98c379">POST</span>   /api/invoices  <span style="color:#aaa">(tạo + lưu đơn hàng)</span>
+    </div>
+    <div style="color:#4ec9b0;margin-top:8px">Print</div>
+    <div style="padding-left:16px">
+      <span style="color:#98c379">POST</span>   /api/print/{invoiceId}  <span style="color:#aaa">(in hóa đơn ESC/POS)</span>
+    </div>
+    <div style="color:#4ec9b0;margin-top:8px">Scale (SignalR Hub)</div>
+    <div style="padding-left:16px">
+      <span style="color:#9b59b6">HUB</span>   /hubs/scale  <span style="color:#aaa">(client subscribe → nhận weight real-time)</span>
+    </div>
+    <div style="color:#4ec9b0;margin-top:8px">Config</div>
+    <div style="padding-left:16px">
+      <span style="color:#6fb3d2">GET</span>    /api/config/scale  <span style="color:#aaa">(lấy cấu hình COM port)</span><br>
+      <span style="color:#f5a623">PUT</span>    /api/config/scale  <span style="color:#aaa">(đặt COM port, baud rate)</span>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>Scale Service — Cách hoạt động</h3>
+  <div style="background:#1a1a2e;border-radius:8px;padding:16px;font-size:13px;color:#e0e0e0;line-height:1.8">
+    <div style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <div style="color:#f5a623;font-weight:bold">ScaleBackgroundService</div>
+        <div style="font-size:12px;color:#aaa;margin-top:4px">
+          1. Khởi động khi API start<br>
+          2. Mở COM port (cấu hình trong appsettings.json)<br>
+          3. Đọc từng dòng liên tục (<code>ReadLineAsync</code>)<br>
+          4. Parse số thực: <code>decimal.TryParse("1.250")</code><br>
+          5. Broadcast qua SignalR: <code>ScaleHub.SendWeight(1.250)</code><br>
+          6. Tự reconnect nếu mất kết nối
+        </div>
+      </div>
+      <div style="flex:1;min-width:200px">
+        <div style="color:#9b59b6;font-weight:bold">PrintService (ESC/POS)</div>
+        <div style="font-size:12px;color:#aaa;margin-top:4px">
+          1. Nhận InvoiceId từ API<br>
+          2. Lấy dữ liệu hóa đơn từ DB<br>
+          3. Build byte array ESC/POS:<br>
+          &nbsp;&nbsp;• ESC @ (reset)<br>
+          &nbsp;&nbsp;• Tên cửa hàng (center, bold)<br>
+          &nbsp;&nbsp;• Ngày giờ<br>
+          &nbsp;&nbsp;• Từng mặt hàng: tên, kg, đơn giá, thành tiền<br>
+          &nbsp;&nbsp;• Tổng cộng (large)<br>
+          &nbsp;&nbsp;• Cảm ơn (center)<br>
+          &nbsp;&nbsp;• Feed + Cut<br>
+          4. Gửi raw bytes tới Windows printer name
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>Hóa đơn mẫu (K80 — 80mm)</h3>
+  <div style="display:flex;justify-content:center">
+    <div style="background:white;border:1px solid #ddd;border-radius:4px;padding:16px;width:280px;font-family:'Courier New',monospace;font-size:12px;line-height:1.6;color:#111;box-shadow:0 2px 8px rgba(0,0,0,0.1)">
+      <div style="text-align:center;font-weight:bold;font-size:14px">CỬA HÀNG GÀ TƯƠI</div>
+      <div style="text-align:center;font-size:11px">ĐT: 0901 234 567</div>
+      <div style="text-align:center;font-size:11px">Địa chỉ: 123 Nguyễn Văn A</div>
+      <div style="border-top:1px dashed #aaa;border-bottom:1px dashed #aaa;padding:4px 0;margin:8px 0;font-size:11px">
+        HÓA ĐƠN #0042<br>
+        10/03/2026 14:35
+      </div>
+      <div style="font-size:11px">
+        <div>Đùi gà</div>
+        <div style="display:flex;justify-content:space-between"><span>1.250 kg x 85.000</span><span>106.250</span></div>
+        <div>Cánh gà</div>
+        <div style="display:flex;justify-content:space-between"><span>0.800 kg x 75.000</span><span>60.000</span></div>
+        <div>Chân gà</div>
+        <div style="display:flex;justify-content:space-between"><span>0.500 kg x 45.000</span><span>22.500</span></div>
+      </div>
+      <div style="border-top:1px dashed #aaa;margin:8px 0"></div>
+      <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:14px">
+        <span>TỔNG CỘNG</span><span>188.750đ</span>
+      </div>
+      <div style="border-top:1px dashed #aaa;margin:8px 0"></div>
+      <div style="text-align:center;font-size:11px">Cảm ơn quý khách!<br>Hẹn gặp lại!</div>
+    </div>
+  </div>
+</div>
+
+<p class="subtitle" style="margin-top:24px">Section 2 trông ổn chưa? (DB schema, API, Scale service, mẫu hóa đơn)</p>
