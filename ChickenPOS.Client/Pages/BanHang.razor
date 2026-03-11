@@ -22,23 +22,45 @@
             }
         </div>
 
-        <!-- Live scale -->
-        <div class="card p-3 text-center mb-3">
-            <div class="text-muted small">Cân hiện tại</div>
-            <div style="font-size:3rem;font-weight:bold;color:red">
-                @_currentWeight.ToString("0.000") kg
+        <!-- Scale / Manual input -->
+        <div class="card p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small">@(_manualMode ? "Nhập tay" : "Cân tự động")</span>
+                <button class="btn btn-sm @(_manualMode ? "btn-warning" : "btn-outline-secondary")"
+                        @onclick="ToggleMode">
+                    @(_manualMode ? "⌨ Nhập tay" : "⚖ Cân tự động")
+                </button>
             </div>
+
+            @if (_manualMode)
+            {
+                <div class="input-group">
+                    <input class="form-control text-center fw-bold"
+                           style="font-size:1.8rem"
+                           type="text" inputmode="decimal"
+                           placeholder="0.000"
+                           value="@_manualWeightStr"
+                           @oninput="OnManualWeightInput" />
+                    <span class="input-group-text">kg</span>
+                </div>
+            }
+            else
+            {
+                <div class="text-center" style="font-size:3rem;font-weight:bold;color:red">
+                    @_currentWeight.ToString("0.000") kg
+                </div>
+            }
         </div>
 
-        @if (!string.IsNullOrEmpty(_scaleError))
+        @if (!string.IsNullOrEmpty(_scaleError) && !_manualMode)
         {
             <div class="alert alert-warning py-1 small">@_scaleError</div>
         }
 
         <button class="btn btn-success w-100 py-2"
-                disabled="@(_selected is null)"
+                disabled="@(_selected is null || ActiveWeight <= 0)"
                 @onclick="AddToOrder">
-            Thêm vào đơn (@(_currentWeight.ToString("0.000")) kg)
+            Thêm vào đơn (@(ActiveWeight.ToString("0.000")) kg)
         </button>
     </div>
 
@@ -107,12 +129,27 @@
 @code {
     private List<ProductDto> _products = [];
     private ProductDto? _selected;
-    private decimal _currentWeight;
+    private decimal _currentWeight = 1m; // TODO: remove hardcode when scale machine is connected
     private string _scaleError = string.Empty;
     private List<OrderItem> _orderItems = [];
     private bool _isPrinting;
     private string _printMessage = string.Empty;
     private bool _printSuccess;
+    private bool _manualMode;
+    private string _manualWeightStr = string.Empty;
+
+    private decimal ActiveWeight
+    {
+        get
+        {
+            if (!_manualMode) return _currentWeight;
+            var normalized = _manualWeightStr.Replace(',', '.');
+            return decimal.TryParse(normalized,
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var v) ? v : 0;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -135,12 +172,24 @@
         InvokeAsync(StateHasChanged);
     }
 
+    private void ToggleMode()
+    {
+        _manualMode = !_manualMode;
+        _manualWeightStr = string.Empty;
+    }
+
+    private void OnManualWeightInput(ChangeEventArgs e)
+    {
+        _manualWeightStr = e.Value?.ToString() ?? string.Empty;
+    }
+
     private void AddToOrder()
     {
-        if (_selected is null || _currentWeight <= 0) return;
-        var subtotal = Math.Round(_currentWeight * _selected.PricePerKg, 2);
-        _orderItems.Add(new OrderItem(_selected.Id, _selected.Name, _selected.PricePerKg, _currentWeight, subtotal));
+        if (_selected is null || ActiveWeight <= 0) return;
+        var subtotal = Math.Round(ActiveWeight * _selected.PricePerKg, 2);
+        _orderItems.Add(new OrderItem(_selected.Id, _selected.Name, _selected.PricePerKg, ActiveWeight, subtotal));
         _selected = null;
+        if (_manualMode) _manualWeightStr = string.Empty;
     }
 
     private void CancelOrder() => _orderItems.Clear();

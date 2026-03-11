@@ -31,10 +31,38 @@ public class ApiService(HttpClient http)
     // Print
     public Task<HttpResponseMessage> PrintInvoiceAsync(int invoiceId) =>
         http.PostAsJsonAsync($"api/print/{invoiceId}", new { });
+
+    // Inventory
+    public Task<List<InventoryDto>?> GetInventoryAsync() =>
+        http.GetFromJsonAsync<List<InventoryDto>>("api/inventory");
+
+    public Task<HttpResponseMessage> StockInAsync(int productId, decimal quantityKg, decimal? costPerKg, string? note) =>
+        http.PostAsJsonAsync("api/inventory/stock-in", new { productId, quantityKg, costPerKg, note });
+
+    public Task<PagedResult<InventoryTransactionDto>?> GetInventoryTransactionsAsync(
+        int page = 1, int pageSize = 50, int? productId = null,
+        DateTime? from = null, DateTime? to = null)
+    {
+        var url = $"api/inventory/transactions?page={page}&pageSize={pageSize}";
+        if (productId.HasValue) url += $"&productId={productId}";
+        if (from.HasValue)      url += $"&from={from.Value:yyyy-MM-dd}";
+        if (to.HasValue)        url += $"&to={to.Value:yyyy-MM-dd}";
+        return http.GetFromJsonAsync<PagedResult<InventoryTransactionDto>>(url);
+    }
+
+    public Task<HttpResponseMessage> UpdateInventoryTransactionAsync(int id, decimal quantityKg, decimal? costPerKg, string? note) =>
+        http.PutAsJsonAsync($"api/inventory/transactions/{id}", new { quantityKg, costPerKg, note });
+
+    public Task<List<TodaySummaryItemDto>?> GetTodaySummaryAsync() =>
+        http.GetFromJsonAsync<List<TodaySummaryItemDto>>("api/inventory/today-summary");
 }
 
 // DTOs used by the client
 public record ProductDto(int Id, string Name, decimal PricePerKg);
+public record InventoryDto(int ProductId, string ProductName, decimal CurrentStockKg, DateTime UpdatedAt);
+public record InventoryTransactionDto(int Id, int ProductId, string ProductName, string Type, decimal QuantityKg, decimal? CostPerKg, string? Note, int? ReferenceId, DateTime CreatedAt);
+public record TodaySummaryItemDto(int ProductId, string ProductName, decimal TotalKgSold, decimal PricePerKg);
+public record PagedResult<T>(List<T> Items, int Total, int Page, int PageSize, int TotalPages);
 
 public record InvoiceResultDto(int Id, DateTime CreatedAt, decimal TotalAmount, string? Note, List<InvoiceItemDto> Items);
 

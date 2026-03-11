@@ -13,7 +13,8 @@
     </div>
     <div class="mb-2">
         <label class="form-label">Giá / kg (đồng)</label>
-        <input class="form-control" type="number" @bind="_price" placeholder="VD: 85000" />
+        <input class="form-control" type="text" inputmode="numeric"
+               value="@_priceStr" @oninput="OnPriceInput" placeholder="VD: 85,000" />
     </div>
     @if (!string.IsNullOrEmpty(_formError))
     {
@@ -46,7 +47,7 @@
             <tr>
                 <td>@p.Id</td>
                 <td>@p.Name</td>
-                <td class="text-end">@p.PricePerKg.ToString("#,##0")đ</td>
+                <td class="text-end">@p.PricePerKg.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture)đ</td>
                 <td>
                     <button class="btn btn-sm btn-outline-secondary me-1"
                             @onclick="() => StartEdit(p)">Sửa</button>
@@ -60,34 +61,48 @@
 
 @code {
     private List<ProductDto> _products = [];
-    private string _name = string.Empty;
-    private decimal _price;
-    private int? _editId;
-    private string _formError = string.Empty;
+    private string  _name      = string.Empty;
+    private string  _priceStr  = string.Empty;
+    private int?    _editId;
+    private string  _formError = string.Empty;
+
+    private decimal PriceParsed =>
+        decimal.TryParse(_priceStr.Replace(",", "").Replace(".", ""), out var v) && v > 0 ? v : 0;
+
+    private void OnPriceInput(ChangeEventArgs e)
+    {
+        var raw = (e.Value?.ToString() ?? "").Replace(",", "").Replace(".", "");
+        if (long.TryParse(raw, out var num))
+            _priceStr = num.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture);
+        else
+            _priceStr = raw;
+    }
 
     protected override async Task OnInitializedAsync() =>
         _products = await Api.GetProductsAsync() ?? [];
 
     private void StartEdit(ProductDto p)
     {
-        _editId = p.Id; _name = p.Name; _price = p.PricePerKg;
+        _editId   = p.Id;
+        _name     = p.Name;
+        _priceStr = p.PricePerKg.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private void CancelEdit()
     {
-        _editId = null; _name = string.Empty; _price = 0; _formError = string.Empty;
+        _editId = null; _name = string.Empty; _priceStr = string.Empty; _formError = string.Empty;
     }
 
     private async Task SaveProduct()
     {
         _formError = string.Empty;
         if (string.IsNullOrWhiteSpace(_name)) { _formError = "Vui lòng nhập tên sản phẩm."; return; }
-        if (_price <= 0) { _formError = "Giá phải lớn hơn 0."; return; }
+        if (PriceParsed <= 0) { _formError = "Giá phải lớn hơn 0."; return; }
 
         if (_editId.HasValue)
-            await Api.UpdateProductAsync(_editId.Value, _name, _price);
+            await Api.UpdateProductAsync(_editId.Value, _name, PriceParsed);
         else
-            await Api.CreateProductAsync(_name, _price);
+            await Api.CreateProductAsync(_name, PriceParsed);
 
         _products = await Api.GetProductsAsync() ?? [];
         CancelEdit();

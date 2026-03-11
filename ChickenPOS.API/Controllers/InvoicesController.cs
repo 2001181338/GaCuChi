@@ -2,12 +2,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ChickenPOS.API.Data;
 using ChickenPOS.API.Models;
+using ChickenPOS.API.Services;
 
 namespace ChickenPOS.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class InvoicesController(AppDbContext db) : ControllerBase
+public class InvoicesController(AppDbContext db, IInventoryService inventoryService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] DateTime? from, [FromQuery] DateTime? to)
@@ -53,7 +54,18 @@ public class InvoicesController(AppDbContext db) : ControllerBase
 
         invoice.TotalAmount = invoice.Items.Sum(i => i.Subtotal);
         db.Invoices.Add(invoice);
-        await db.SaveChangesAsync();
+
+        // Use an explicit transaction so the invoice gets its Id before we
+        // create inventory transaction rows (which reference the invoice Id).
+        await using var tx = await db.Database.BeginTransactionAsync();
+
+        await db.SaveChangesAsync();  // invoice.Id is now populated by the DB
+
+        await inventoryService.DeductSaleAsync(invoice.Id, invoice.Items);
+        await db.SaveChangesAsync();  // commits inventory changes
+
+        await tx.CommitAsync();
+
         return CreatedAtAction(nameof(GetById), new { id = invoice.Id }, MapToDto(invoice));
     }
 

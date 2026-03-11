@@ -14,6 +14,7 @@ builder.Services.AddHostedService<ScaleBackgroundService>();
 builder.Services.Configure<HostOptions>(o =>
     o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 builder.Services.AddScoped<PrintService>();
+builder.Services.AddScoped<IInventoryService, InventoryService>();
 
 builder.Services.AddCors(options =>
 {

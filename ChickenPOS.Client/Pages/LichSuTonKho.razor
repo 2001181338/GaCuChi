@@ -1,0 +1,262 @@
+@page "/lich-su-ton-kho"
+@using ChickenPOS.Client.Services
+@inject ApiService Api
+
+<h3>Lịch Sử Kho</h3>
+
+<!-- Filters -->
+<div class="d-flex gap-3 mb-3 align-items-end flex-wrap">
+    <div>
+        <label class="form-label">Sản phẩm</label>
+        <select class="form-select" style="min-width:180px" @bind="_filterProductId" @bind:after="LoadPage1">
+            <option value="">-- Tất cả --</option>
+            @foreach (var p in _products)
+            {
+                <option value="@p.Id">@p.Name</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label">Từ ngày</label>
+        <input class="form-control" type="date" @bind="_filterFrom" @bind:after="LoadPage1" />
+    </div>
+    <div>
+        <label class="form-label">Đến ngày</label>
+        <input class="form-control" type="date" @bind="_filterTo" @bind:after="LoadPage1" />
+    </div>
+    <div class="align-self-end">
+        <button class="btn btn-outline-secondary btn-sm" @onclick="ClearFilters">Xoá bộ lọc</button>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <p class="text-muted">Đang tải...</p>
+}
+else if (_result is null || _result.Items.Count == 0)
+{
+    <p class="text-muted">Không có giao dịch nào.</p>
+}
+else
+{
+    <table class="table table-hover align-middle" style="table-layout:fixed; width:100%">
+        <colgroup>
+            <col style="width:148px" />  <!-- Ngày giờ -->
+            <col style="width:140px" />  <!-- Sản phẩm -->
+            <col style="width:108px" />  <!-- Loại -->
+            <col style="width:120px" />  <!-- Số lượng -->
+            <col style="width:115px" />  <!-- Giá nhập -->
+            <col style="width:130px" />  <!-- Tổng tiền -->
+            <col />                      <!-- Ghi chú: fills remaining -->
+            <col style="width:65px" />   <!-- Sửa -->
+        </colgroup>
+        <thead>
+            <tr>
+                <th>Ngày giờ</th>
+                <th>Sản phẩm</th>
+                <th>Loại</th>
+                <th class="text-end">Số lượng (kg)</th>
+                <th class="text-end">Giá nhập</th>
+                <th class="text-end">Tổng tiền</th>
+                <th >Ghi chú</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var t in _result.Items)
+            {
+                <tr>
+                    <td class="text-nowrap small">@t.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@t.ProductName</td>
+                    <td><span class="badge @BadgeClass(t.Type)">@t.Type</span></td>
+                    <td class="text-end fw-bold @(t.QuantityKg < 0 ? "text-danger" : "text-success")">
+                        @(t.QuantityKg >= 0 ? "+" : "")@t.QuantityKg.ToString("0.000")
+                    </td>
+                    <td class="text-end text-muted small">
+                        @(t.CostPerKg.HasValue ? t.CostPerKg.Value.ToString("#,##0") + "đ" : "—")
+                    </td>
+                    <td class="text-end small @(t.CostPerKg.HasValue ? "fw-semibold" : "text-muted")">
+                        @(t.CostPerKg.HasValue ? (Math.Abs(t.QuantityKg) * t.CostPerKg.Value).ToString("#,##0") + "đ" : "—")
+                    </td>
+                    <td class="text-muted small">@t.Note</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary px-2"
+                                @onclick="() => StartEdit(t)">Sửa</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="d-flex align-items-center gap-3">
+        <button class="btn btn-outline-secondary btn-sm"
+                disabled="@(_page <= 1)"
+                @onclick="PrevPage">← Trước</button>
+        <span class="small text-muted">Trang @_page / @_result.TotalPages (tổng @_result.Total)</span>
+        <button class="btn btn-outline-secondary btn-sm"
+                disabled="@(_page >= _result.TotalPages)"
+                @onclick="NextPage">Sau →</button>
+    </div>
+}
+
+<!-- Edit modal -->
+@if (_editingId > 0)
+{
+    <div class="modal-backdrop fade show" style="z-index:1040"></div>
+    <div class="modal d-block" tabindex="-1" style="z-index:1050">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Sửa giao dịch #@_editingId</h5>
+                    <button type="button" class="btn-close" @onclick="CancelEdit"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Số lượng (kg)</label>
+                        <input class="form-control" type="number" step="0.001"
+                               @bind="_editQty" />
+                        <div class="form-text">Âm = xuất kho / bán, Dương = nhập kho.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Giá nhập (đ/kg)</label>
+                        <div class="input-group">
+                            <input class="form-control" type="text" inputmode="numeric"
+                                   placeholder="Để trống nếu không có"
+                                   value="@_editCostStr" @oninput="OnEditCostInput" />
+                            <span class="input-group-text">đ/kg</span>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Ghi chú</label>
+                        <input class="form-control" maxlength="200"
+                               placeholder="Tuỳ chọn"
+                               @bind="_editNote" />
+                    </div>
+                    @if (!string.IsNullOrEmpty(_editError))
+                    {
+                        <div class="alert alert-danger py-2 mb-0">@_editError</div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" @onclick="CancelEdit">Huỷ</button>
+                    <button class="btn btn-primary" disabled="@_saving" @onclick="() => SaveEdit(_editingId)">
+                        @(_saving ? "Đang lưu..." : "Lưu thay đổi")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<ProductDto>                      _products = [];
+    private PagedResult<InventoryTransactionDto>? _result;
+    private int       _page            = 1;
+    private const int PageSize         = 50;
+    private string    _filterProductId = string.Empty;
+    private DateTime? _filterFrom;
+    private DateTime? _filterTo;
+    private bool      _loading         = true;
+
+    // Edit state
+    private int      _editingId;
+    private decimal  _editQty;
+    private string   _editCostStr = string.Empty;
+    private string   _editNote    = string.Empty;
+    private bool     _saving;
+    private string   _editError   = string.Empty;
+
+    private decimal? EditCostParsed =>
+        decimal.TryParse(_editCostStr.Replace(",", "").Replace(".", ""), out var v) && v > 0 ? v : null;
+
+    private void OnEditCostInput(ChangeEventArgs e)
+    {
+        var raw = (e.Value?.ToString() ?? "").Replace(",", "").Replace(".", "");
+        if (long.TryParse(raw, out var num))
+            _editCostStr = num.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture);
+        else
+            _editCostStr = raw;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _products = await Api.GetProductsAsync() ?? [];
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _loading = true;
+        int? pid = int.TryParse(_filterProductId, out var v) ? v : null;
+        _result  = await Api.GetInventoryTransactionsAsync(_page, PageSize, pid, _filterFrom, _filterTo);
+        _loading = false;
+    }
+
+    private async Task LoadPage1() { _page = 1; await Load(); }
+    private async Task PrevPage()  { _page--; await Load(); }
+    private async Task NextPage()  { _page++; await Load(); }
+
+    private async Task ClearFilters()
+    {
+        _filterProductId = string.Empty;
+        _filterFrom      = null;
+        _filterTo        = null;
+        await LoadPage1();
+    }
+
+    private void StartEdit(InventoryTransactionDto t)
+    {
+        _editingId   = t.Id;
+        _editQty     = t.QuantityKg;
+        _editCostStr = t.CostPerKg.HasValue ? t.CostPerKg.Value.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+        _editNote    = t.Note ?? string.Empty;
+        _editError   = string.Empty;
+    }
+
+    private void CancelEdit()
+    {
+        _editingId   = 0;
+        _editCostStr = string.Empty;
+        _editError   = string.Empty;
+    }
+
+    private async Task SaveEdit(int id)
+    {
+        if (_editQty == 0) { _editError = "Số lượng không được bằng 0."; return; }
+
+        _saving    = true;
+        _editError = string.Empty;
+        try
+        {
+            var resp = await Api.UpdateInventoryTransactionAsync(
+                id, _editQty,
+                EditCostParsed,
+                string.IsNullOrWhiteSpace(_editNote) ? null : _editNote);
+
+            if (resp.IsSuccessStatusCode)
+            {
+                _editingId = 0;
+                await Load();
+            }
+            else
+            {
+                _editError = $"Lỗi: {await resp.Content.ReadAsStringAsync()}";
+            }
+        }
+        catch (Exception ex)
+        {
+            _editError = $"Lỗi kết nối: {ex.Message}";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static string BadgeClass(string type) => type switch
+    {
+        "Nhập kho" => "bg-success",
+        "Bán hàng" => "bg-primary",
+        _          => "bg-secondary"
+    };
+}

@@ -1,0 +1,63 @@
+@page "/ban-hang-hom-nay"
+@using ChickenPOS.Client.Services
+@inject ApiService Api
+
+<h3>Bán Hàng Hôm Nay</h3>
+<p class="text-muted">Ngày: @DateTime.Today.ToString("dd/MM/yyyy")</p>
+
+@if (_loading)
+{
+    <p class="text-muted">Đang tải...</p>
+}
+else if (_items.Count == 0)
+{
+    <p class="text-muted">Chưa có giao dịch bán hàng nào hôm nay.</p>
+}
+else
+{
+    <table class="table table-hover" style="max-width:640px">
+        <thead>
+            <tr>
+                <th>Sản phẩm</th>
+                <th class="text-end">Đã bán (kg)</th>
+                <th class="text-end">Đơn giá (đ/kg)</th>
+                <th class="text-end">Thành tiền</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in _items)
+            {
+                <tr>
+                    <td>@item.ProductName</td>
+                    <td class="text-end fw-bold">@item.TotalKgSold.ToString("0.000")</td>
+                    <td class="text-end text-muted">@item.PricePerKg.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture)đ</td>
+                    <td class="text-end fw-bold text-success">@((item.TotalKgSold * item.PricePerKg).ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture))đ</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr class="table-secondary">
+                <td class="fw-bold">Tổng cộng</td>
+                <td class="text-end fw-bold">@_items.Sum(i => i.TotalKgSold).ToString("0.000") kg</td>
+                <td></td>
+                <td class="text-end fw-bold text-success">@_items.Sum(i => i.TotalKgSold * i.PricePerKg).ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture)đ</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <button class="btn btn-outline-secondary btn-sm mt-2" @onclick="Load">Làm mới</button>
+}
+
+@code {
+    private List<TodaySummaryItemDto> _items = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _loading = true;
+        _items   = await Api.GetTodaySummaryAsync() ?? [];
+        _loading = false;
+    }
+}

@@ -8,6 +8,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceItem> InvoiceItems => Set<InvoiceItem>();
+    public DbSet<Inventory> Inventories => Set<Inventory>();
+    public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,6 +37,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(i => i.Product)
              .WithMany()
              .HasForeignKey(i => i.ProductId);
+        });
+
+        modelBuilder.Entity<Inventory>(e =>
+        {
+            e.Property(i => i.CurrentStockKg).HasPrecision(10, 3).HasDefaultValue(0m);
+            e.Property(i => i.UpdatedAt).IsRequired();
+            e.HasIndex(i => i.ProductId).IsUnique();
+            e.HasOne(i => i.Product)
+             .WithMany()
+             .HasForeignKey(i => i.ProductId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InventoryTransaction>(e =>
+        {
+            e.Property(t => t.QuantityKg).HasPrecision(10, 3);
+            e.Property(t => t.CostPerKg).HasPrecision(18, 2);
+            e.Property(t => t.Note).HasMaxLength(200);
+            e.Property(t => t.CreatedAt).IsRequired();
+            e.HasOne(t => t.Product)
+             .WithMany()
+             .HasForeignKey(t => t.ProductId)
+             .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

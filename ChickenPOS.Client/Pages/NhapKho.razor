@@ -1,0 +1,236 @@
+@page "/nhap-kho"
+@using ChickenPOS.Client.Services
+@inject ApiService Api
+@inject ScaleHubService ScaleHub
+@implements IAsyncDisposable
+
+<h3>Nhập Kho</h3>
+
+<div class="d-flex gap-4 align-items-start flex-wrap">
+
+    <!-- Left: Stock-in form -->
+    <div class="card p-3" style="min-width:380px; max-width:440px; flex:0 0 auto">
+        <div class="mb-3">
+            <label class="form-label">Sản phẩm</label>
+            <select class="form-select" @bind="_productId">
+                <option value="0">-- Chọn sản phẩm --</option>
+                @foreach (var p in _products)
+                {
+                    <option value="@p.Id">@p.Name</option>
+                }
+            </select>
+        </div>
+
+        <!-- Scale / Manual weight input -->
+        <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label mb-0">Số lượng (kg)</label>
+                <button class="btn btn-sm @(_manualMode ? "btn-warning" : "btn-outline-secondary")"
+                        @onclick="ToggleMode">
+                    @(_manualMode ? "⌨ Nhập tay" : "⚖ Cân tự động")
+                </button>
+            </div>
+
+            @if (_manualMode)
+            {
+                <input class="form-control" type="text" inputmode="decimal"
+                       value="@_quantityKgStr" @oninput="OnQuantityInput" placeholder="VD: 50.000 hoặc 0,357" />
+            }
+            else
+            {
+                <div class="d-flex align-items-center gap-2">
+                    <div class="form-control text-center fw-bold text-danger"
+                         style="font-size:1.6rem; letter-spacing:2px">
+                        @_currentWeight.ToString("0.000") kg
+                    </div>
+                </div>
+                @if (!string.IsNullOrEmpty(_scaleError))
+                {
+                    <div class="text-warning small mt-1">@_scaleError</div>
+                }
+            }
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Giá nhập (đ/kg, tuỳ chọn)</label>
+            <div class="input-group">
+                <input class="form-control" type="text" inputmode="numeric"
+                       value="@_costPerKgStr" @oninput="OnCostInput" placeholder="VD: 85,000" />
+                <span class="input-group-text">đ/kg</span>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Tổng tiền</label>
+            <div class="form-control bg-light fw-bold @(ActiveQuantity > 0 && CostPerKgParsed > 0 ? "text-success" : "text-muted")">
+                @(ActiveQuantity > 0 && CostPerKgParsed > 0
+                    ? (ActiveQuantity * CostPerKgParsed!.Value).ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture) + " đ"
+                    : "—")
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Ghi chú (tuỳ chọn)</label>
+            <input class="form-control" maxlength="200" @bind="_note" placeholder="VD: Nhập từ trang trại A" />
+        </div>
+
+        @if (!string.IsNullOrEmpty(_message))
+        {
+            <div class="alert @(_success ? "alert-success" : "alert-danger") py-2">@_message</div>
+        }
+
+        <button class="btn btn-primary" @onclick="Submit" disabled="@_submitting">
+            @(_submitting ? "Đang lưu..." : "Nhập kho")
+        </button>
+    </div>
+
+    <!-- Right: Current inventory -->
+    <div style="flex:1 1 300px; min-width:280px">
+        <h5>Tồn kho hiện tại</h5>
+        @if (_inventory.Count == 0)
+        {
+            <p class="text-muted small">Chưa có dữ liệu tồn kho.</p>
+        }
+        else
+        {
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Sản phẩm</th>
+                        <th class="text-end">Tồn kho (kg)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var inv in _inventory)
+                    {
+                        <tr>
+                            <td>@inv.ProductName</td>
+                            <td class="text-end fw-bold @(inv.CurrentStockKg < 0 ? "text-danger" : "")">
+                                @inv.CurrentStockKg.ToString("0.000")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="table-secondary">
+                        <td class="fw-bold">Tổng cộng</td>
+                        <td class="text-end fw-bold">@_inventory.Sum(i => i.CurrentStockKg).ToString("0.000") kg</td>
+                    </tr>
+                </tfoot>
+            </table>
+        }
+    </div>
+
+</div>
+
+@code {
+    private List<ProductDto>   _products  = [];
+    private List<InventoryDto> _inventory = [];
+    private int      _productId;
+    private string   _quantityKgStr = string.Empty;
+    private decimal  _quantityKg;
+    private string   _costPerKgStr  = string.Empty;
+    private string   _note         = string.Empty;
+    private string   _message      = string.Empty;
+    private bool     _success;
+    private bool     _submitting;
+
+    // Scale
+    private bool    _manualMode    = true;
+    private decimal _currentWeight;
+    private string  _scaleError    = string.Empty;
+
+    private decimal ActiveQuantity => _manualMode ? _quantityKg : _currentWeight;
+
+    private decimal? CostPerKgParsed =>
+        decimal.TryParse(_costPerKgStr.Replace(",", "").Replace(".", ""), out var v) && v > 0 ? v : null;
+
+    private void OnCostInput(ChangeEventArgs e)
+    {
+        var raw = (e.Value?.ToString() ?? "").Replace(",", "").Replace(".", "");
+        if (long.TryParse(raw, out var num))
+            _costPerKgStr = num.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture);
+        else
+            _costPerKgStr = raw;
+    }
+
+    private void OnQuantityInput(ChangeEventArgs e)
+    {
+        _quantityKgStr = e.Value?.ToString() ?? string.Empty;
+        var normalized = _quantityKgStr.Replace(',', '.');
+        _quantityKg = decimal.TryParse(normalized, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
+    }
+
+    private void ToggleMode()
+    {
+        _manualMode    = !_manualMode;
+        _quantityKg    = 0;
+        _quantityKgStr = string.Empty;
+    }
+
+    private void OnWeightChanged(decimal weight)
+    {
+        _currentWeight = weight;
+        InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _products  = await Api.GetProductsAsync()  ?? [];
+        _inventory = await Api.GetInventoryAsync() ?? [];
+
+        ScaleHub.WeightChanged += OnWeightChanged;
+        try { await ScaleHub.StartAsync(); }
+        catch { _scaleError = "Không kết nối được cân. Kiểm tra cổng COM."; }
+    }
+
+    private async Task Submit()
+    {
+        _message = string.Empty;
+
+        if (_productId == 0)       { _message = "Vui lòng chọn sản phẩm."; _success = false; return; }
+        if (ActiveQuantity <= 0)   { _message = "Số lượng phải lớn hơn 0."; _success = false; return; }
+
+        _submitting = true;
+        try
+        {
+            var resp = await Api.StockInAsync(
+                _productId, ActiveQuantity,
+                CostPerKgParsed,
+                string.IsNullOrWhiteSpace(_note) ? null : _note);
+
+            if (resp.IsSuccessStatusCode)
+            {
+                _success      = true;
+                _message      = $"Nhập kho thành công {ActiveQuantity:0.000} kg.";
+                _productId     = 0;
+                _quantityKg    = 0;
+                _quantityKgStr = string.Empty;
+                _costPerKgStr  = string.Empty;
+                _note         = string.Empty;
+                _inventory    = await Api.GetInventoryAsync() ?? [];
+            }
+            else
+            {
+                _success = false;
+                _message = $"Lỗi: {await resp.Content.ReadAsStringAsync()}";
+            }
+        }
+        catch (Exception ex)
+        {
+            _success = false;
+            _message = $"Lỗi kết nối: {ex.Message}";
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        ScaleHub.WeightChanged -= OnWeightChanged;
+        await ScaleHub.StopAsync();
+    }
+}
