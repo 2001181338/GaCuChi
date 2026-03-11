@@ -1,0 +1,38 @@
+@page "/cai-dat"
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+<h3>Cài Đặt</h3>
+
+<div class="card p-4" style="max-width:400px">
+    <h5>Thông tin cấu hình cân</h5>
+    @if (_config is null)
+    {
+        <p>Đang tải...</p>
+    }
+    else
+    {
+        <div class="mb-2">
+            <label class="form-label fw-bold">Cổng COM:</label>
+            <span class="ms-2">@_config.PortName</span>
+        </div>
+        <div class="mb-2">
+            <label class="form-label fw-bold">Tốc độ baud:</label>
+            <span class="ms-2">@_config.BaudRate</span>
+        </div>
+        <hr />
+        <p class="text-muted small">
+            Để thay đổi cổng COM hoặc tên máy in, chỉnh sửa file
+            <code>appsettings.json</code> của ChickenPOS.API và khởi động lại.
+        </p>
+    }
+</div>
+
+@code {
+    private ScaleConfig? _config;
+
+    protected override async Task OnInitializedAsync() =>
+        _config = await Http.GetFromJsonAsync<ScaleConfig>("api/config/scale");
+
+    private record ScaleConfig(string PortName, int BaudRate);
+}

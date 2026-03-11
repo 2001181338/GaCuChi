@@ -1,0 +1,188 @@
+@page "/"
+@using ChickenPOS.Client.Services
+@inject ApiService Api
+@inject ScaleHubService ScaleHub
+@implements IAsyncDisposable
+
+<div class="row g-3">
+    <!-- Left panel -->
+    <div class="col-md-5">
+        <h5>Sản phẩm</h5>
+        <div class="row g-2 mb-3">
+            @foreach (var p in _products)
+            {
+                <div class="col-6">
+                    <button class="btn btn-outline-primary w-100 py-3"
+                            style="@(_selected?.Id == p.Id ? "background:#0d6efd;color:white" : "")"
+                            @onclick="() => _selected = p">
+                        <div class="fw-bold">@p.Name</div>
+                        <div class="small">@p.PricePerKg.ToString("#,##0")đ/kg</div>
+                    </button>
+                </div>
+            }
+        </div>
+
+        <!-- Live scale -->
+        <div class="card p-3 text-center mb-3">
+            <div class="text-muted small">Cân hiện tại</div>
+            <div style="font-size:3rem;font-weight:bold;color:red">
+                @_currentWeight.ToString("0.000") kg
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_scaleError))
+        {
+            <div class="alert alert-warning py-1 small">@_scaleError</div>
+        }
+
+        <button class="btn btn-success w-100 py-2"
+                disabled="@(_selected is null)"
+                @onclick="AddToOrder">
+            Thêm vào đơn (@(_currentWeight.ToString("0.000")) kg)
+        </button>
+    </div>
+
+    <!-- Right panel -->
+    <div class="col-md-7">
+        <h5>Đơn hàng hiện tại</h5>
+
+        @if (_orderItems.Count == 0)
+        {
+            <p class="text-muted">Chưa có mặt hàng nào.</p>
+        }
+        else
+        {
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Sản phẩm</th>
+                        <th class="text-center">KG</th>
+                        <th class="text-end">Đơn giá</th>
+                        <th class="text-end">Thành tiền</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _orderItems)
+                    {
+                        <tr>
+                            <td>@item.ProductName</td>
+                            <td class="text-center">@item.Weight.ToString("0.000")</td>
+                            <td class="text-end">@item.PricePerKg.ToString("#,##0")</td>
+                            <td class="text-end fw-bold">@item.Subtotal.ToString("#,##0")</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => _orderItems.Remove(item)">×</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="text-end fs-5 fw-bold mb-3">
+                Tổng: @_orderItems.Sum(i => i.Subtotal).ToString("#,##0")đ
+            </div>
+        }
+
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-danger" @onclick="CancelOrder"
+                    disabled="@(_orderItems.Count == 0)">
+                Hủy đơn
+            </button>
+            <button class="btn btn-primary flex-grow-1" @onclick="PrintInvoice"
+                    disabled="@(_orderItems.Count == 0 || _isPrinting)">
+                @(_isPrinting ? "Đang in..." : "In hóa đơn")
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_printMessage))
+        {
+            <div class="alert @(_printSuccess ? "alert-success" : "alert-danger") mt-2 py-1">
+                @_printMessage
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<ProductDto> _products = [];
+    private ProductDto? _selected;
+    private decimal _currentWeight;
+    private string _scaleError = string.Empty;
+    private List<OrderItem> _orderItems = [];
+    private bool _isPrinting;
+    private string _printMessage = string.Empty;
+    private bool _printSuccess;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _products = await Api.GetProductsAsync() ?? [];
+
+        ScaleHub.WeightChanged += OnWeightChanged;
+        try
+        {
+            await ScaleHub.StartAsync();
+        }
+        catch
+        {
+            _scaleError = "Không kết nối được cân. Kiểm tra cổng COM.";
+        }
+    }
+
+    private void OnWeightChanged(decimal weight)
+    {
+        _currentWeight = weight;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void AddToOrder()
+    {
+        if (_selected is null || _currentWeight <= 0) return;
+        var subtotal = Math.Round(_currentWeight * _selected.PricePerKg, 2);
+        _orderItems.Add(new OrderItem(_selected.Id, _selected.Name, _selected.PricePerKg, _currentWeight, subtotal));
+        _selected = null;
+    }
+
+    private void CancelOrder() => _orderItems.Clear();
+
+    private async Task PrintInvoice()
+    {
+        _isPrinting = true;
+        _printMessage = string.Empty;
+        StateHasChanged();
+
+        try
+        {
+            var req = new CreateInvoiceRequest(
+                _orderItems.Select(i => new InvoiceItemRequest(i.ProductId, i.Weight)).ToArray());
+            var createResp = await Api.CreateInvoiceAsync(req);
+            createResp.EnsureSuccessStatusCode();
+            var invoice = await createResp.Content.ReadFromJsonAsync<InvoiceResultDto>();
+
+            if (invoice is not null)
+            {
+                var printResp = await Api.PrintInvoiceAsync(invoice.Id);
+                _printSuccess = printResp.IsSuccessStatusCode;
+                _printMessage = _printSuccess ? "In hóa đơn thành công!" : "Lỗi khi in. Kiểm tra máy in.";
+                if (_printSuccess) CancelOrder();
+            }
+        }
+        catch (Exception ex)
+        {
+            _printSuccess = false;
+            _printMessage = $"Lỗi: {ex.Message}";
+        }
+        finally
+        {
+            _isPrinting = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        ScaleHub.WeightChanged -= OnWeightChanged;
+        await ScaleHub.StopAsync();
+    }
+
+    private record OrderItem(int ProductId, string ProductName, decimal PricePerKg, decimal Weight, decimal Subtotal);
+}

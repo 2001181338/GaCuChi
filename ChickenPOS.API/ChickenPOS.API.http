@@ -1,0 +1,6 @@
+@ChickenPOS.API_HostAddress = http://localhost:5130
+
+GET {{ChickenPOS.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

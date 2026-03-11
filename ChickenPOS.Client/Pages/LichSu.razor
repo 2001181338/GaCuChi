@@ -1,0 +1,90 @@
+@page "/lich-su"
+@using ChickenPOS.Client.Services
+@inject ApiService Api
+
+<h3>Lịch Sử Hóa Đơn</h3>
+
+<div class="d-flex gap-3 mb-3 align-items-end">
+    <div>
+        <label class="form-label">Từ ngày</label>
+        <input class="form-control" type="date" @bind="_from" />
+    </div>
+    <div>
+        <label class="form-label">Đến ngày</label>
+        <input class="form-control" type="date" @bind="_to" />
+    </div>
+    <button class="btn btn-primary" @onclick="LoadInvoices">Tìm kiếm</button>
+</div>
+
+@if (_invoices.Count == 0)
+{
+    <p class="text-muted">Không có hóa đơn nào trong khoảng thời gian này.</p>
+}
+else
+{
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Ngày giờ</th>
+                <th>Số mặt hàng</th>
+                <th class="text-end">Tổng cộng</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var inv in _invoices)
+            {
+                <tr>
+                    <td>@inv.Id</td>
+                    <td>@inv.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@inv.Items.Count</td>
+                    <td class="text-end fw-bold">@inv.TotalAmount.ToString("#,##0")đ</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-secondary"
+                                @onclick="() => _expanded = _expanded == inv.Id ? null : inv.Id">
+                            Chi tiết
+                        </button>
+                    </td>
+                </tr>
+                @if (_expanded == inv.Id)
+                {
+                    <tr>
+                        <td colspan="5" class="ps-4 bg-light">
+                            <table class="table table-sm mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Sản phẩm</th><th>KG</th><th>Đơn giá</th><th class="text-end">Thành tiền</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in inv.Items)
+                                    {
+                                        <tr>
+                                            <td>@item.ProductName</td>
+                                            <td>@item.Weight.ToString("0.000")</td>
+                                            <td>@item.PricePerKg.ToString("#,##0")</td>
+                                            <td class="text-end">@item.Subtotal.ToString("#,##0")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<InvoiceResultDto> _invoices = [];
+    private DateTime _from = DateTime.Today;
+    private DateTime _to   = DateTime.Today;
+    private int? _expanded;
+
+    protected override async Task OnInitializedAsync() => await LoadInvoices();
+
+    private async Task LoadInvoices() =>
+        _invoices = await Api.GetInvoicesAsync(_from, _to) ?? [];
+}

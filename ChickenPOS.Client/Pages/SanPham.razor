@@ -1,0 +1,101 @@
+@page "/san-pham"
+@using ChickenPOS.Client.Services
+@inject ApiService Api
+
+<h3>Quản Lý Sản Phẩm</h3>
+
+<!-- Add/Edit form -->
+<div class="card p-3 mb-4" style="max-width:400px">
+    <h5>@(_editId.HasValue ? "Sửa sản phẩm" : "Thêm sản phẩm mới")</h5>
+    <div class="mb-2">
+        <label class="form-label">Tên sản phẩm</label>
+        <input class="form-control" @bind="_name" placeholder="VD: Đùi gà" />
+    </div>
+    <div class="mb-2">
+        <label class="form-label">Giá / kg (đồng)</label>
+        <input class="form-control" type="number" @bind="_price" placeholder="VD: 85000" />
+    </div>
+    @if (!string.IsNullOrEmpty(_formError))
+    {
+        <div class="alert alert-danger py-1">@_formError</div>
+    }
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary" @onclick="SaveProduct">
+            @(_editId.HasValue ? "Lưu thay đổi" : "Thêm mới")
+        </button>
+        @if (_editId.HasValue)
+        {
+            <button class="btn btn-outline-secondary" @onclick="CancelEdit">Hủy</button>
+        }
+    </div>
+</div>
+
+<!-- Product list -->
+<table class="table table-hover" style="max-width:600px">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Tên sản phẩm</th>
+            <th class="text-end">Giá / kg</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var p in _products)
+        {
+            <tr>
+                <td>@p.Id</td>
+                <td>@p.Name</td>
+                <td class="text-end">@p.PricePerKg.ToString("#,##0")đ</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-secondary me-1"
+                            @onclick="() => StartEdit(p)">Sửa</button>
+                    <button class="btn btn-sm btn-outline-danger"
+                            @onclick="() => DeleteProduct(p.Id)">Xóa</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<ProductDto> _products = [];
+    private string _name = string.Empty;
+    private decimal _price;
+    private int? _editId;
+    private string _formError = string.Empty;
+
+    protected override async Task OnInitializedAsync() =>
+        _products = await Api.GetProductsAsync() ?? [];
+
+    private void StartEdit(ProductDto p)
+    {
+        _editId = p.Id; _name = p.Name; _price = p.PricePerKg;
+    }
+
+    private void CancelEdit()
+    {
+        _editId = null; _name = string.Empty; _price = 0; _formError = string.Empty;
+    }
+
+    private async Task SaveProduct()
+    {
+        _formError = string.Empty;
+        if (string.IsNullOrWhiteSpace(_name)) { _formError = "Vui lòng nhập tên sản phẩm."; return; }
+        if (_price <= 0) { _formError = "Giá phải lớn hơn 0."; return; }
+
+        if (_editId.HasValue)
+            await Api.UpdateProductAsync(_editId.Value, _name, _price);
+        else
+            await Api.CreateProductAsync(_name, _price);
+
+        _products = await Api.GetProductsAsync() ?? [];
+        CancelEdit();
+    }
+
+    private async Task DeleteProduct(int id)
+    {
+        await Api.DeleteProductAsync(id);
+        _products = await Api.GetProductsAsync() ?? [];
+    }
+}

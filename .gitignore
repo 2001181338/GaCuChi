@@ -1,0 +1,16 @@
+## .NET gitignore
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+
+## EF migrations lock
+*.db
+*.db-shm
+*.db-wal
+
+## Published output
+publish/
