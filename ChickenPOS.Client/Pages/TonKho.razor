@@ -31,7 +31,7 @@ else
                         @item.CurrentStockKg.ToString("0.000")
                     </td>
                     <td class="text-end text-muted small">
-                        @item.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                        @ToVn(item.UpdatedAt).ToString("dd/MM/yyyy HH:mm")
                     </td>
                 </tr>
             }
@@ -40,6 +40,10 @@ else
 }
 
 @code {
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+    private static DateTime ToVn(DateTime utc) =>
+        DateTime.SpecifyKind(utc, DateTimeKind.Utc).Add(VietnamOffset);
+
     private List<InventoryDto> _items = [];
     private bool _loading = true;
 

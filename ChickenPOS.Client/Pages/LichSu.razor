@@ -37,7 +37,7 @@ else
             {
                 <tr>
                     <td>@inv.Id</td>
-                    <td>@inv.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@ToVn(inv.CreatedAt).ToString("dd/MM/yyyy HH:mm")</td>
                     <td>@inv.Items.Count</td>
                     <td class="text-end fw-bold">@inv.TotalAmount.ToString("#,##0")đ</td>
                     <td>
@@ -87,4 +87,8 @@ else
 
     private async Task LoadInvoices() =>
         _invoices = await Api.GetInvoicesAsync(_from, _to) ?? [];
+
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+    private static DateTime ToVn(DateTime utc) =>
+        DateTime.SpecifyKind(utc, DateTimeKind.Utc).Add(VietnamOffset);
 }

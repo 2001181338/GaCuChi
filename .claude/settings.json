@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/c/Users/ThinNguyen/source/chicken-pos/**)",
+      "Bash(grep -iE \"\\(razor|cs\\)$\")",
+      "Read(//c/Users/ThinNguyen/source/chicken-pos/ChickenPOS.API/Models/**)",
+      "Read(//c/Users/ThinNguyen/source/chicken-pos/ChickenPOS.Client/Pages/**)",
+      "Read(//c/Users/ThinNguyen/source/chicken-pos/ChickenPOS.API/Controllers/**)",
+      "Bash(xargs grep:*)",
+      "Read(//c/Users/ThinNguyen/source/chicken-pos/ChickenPOS.API/Services/**)",
+      "Read(//c/Users/ThinNguyen/source/chicken-pos/ChickenPOS.Client/**)",
+      "Read(//c/Users/ThinNguyen/source/chicken-pos/ChickenPOS.API/Data/**)",
+      "Read(//c/Users/ThinNguyen/source/chicken-pos/ChickenPOS.API/Migrations/**)",
+      "Bash(dotnet build:*)"
+    ]
+  }
+}

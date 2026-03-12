@@ -66,7 +66,7 @@ else
             @foreach (var t in _result.Items)
             {
                 <tr>
-                    <td class="text-nowrap small">@t.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td class="text-nowrap small">@ToVn(t.CreatedAt).ToString("dd/MM/yyyy HH:mm")</td>
                     <td>@t.ProductName</td>
                     <td><span class="badge @BadgeClass(t.Type)">@t.Type</span></td>
                     <td class="text-end fw-bold @(t.QuantityKg < 0 ? "text-danger" : "text-success")">
@@ -149,6 +149,10 @@ else
 }
 
 @code {
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+    private static DateTime ToVn(DateTime utc) =>
+        DateTime.SpecifyKind(utc, DateTimeKind.Utc).Add(VietnamOffset);
+
     private List<ProductDto>                      _products = [];
     private PagedResult<InventoryTransactionDto>? _result;
     private int       _page            = 1;

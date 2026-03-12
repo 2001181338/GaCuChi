@@ -10,12 +10,16 @@ namespace ChickenPOS.API.Controllers;
 [Route("api/[controller]")]
 public class InvoicesController(AppDbContext db, IInventoryService inventoryService) : ControllerBase
 {
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+    private static DateTime VietnamDayStartUtc(DateTime vietnamDate) =>
+        vietnamDate.Date.Subtract(VietnamOffset);
+
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] DateTime? from, [FromQuery] DateTime? to)
     {
         var query = db.Invoices.Include(i => i.Items).AsQueryable();
-        if (from.HasValue) query = query.Where(i => i.CreatedAt >= from.Value.Date);
-        if (to.HasValue)   query = query.Where(i => i.CreatedAt < to.Value.Date.AddDays(1));
+        if (from.HasValue) query = query.Where(i => i.CreatedAt >= VietnamDayStartUtc(from.Value));
+        if (to.HasValue)   query = query.Where(i => i.CreatedAt < VietnamDayStartUtc(to.Value.AddDays(1)));
         var invoices = await query.OrderByDescending(i => i.CreatedAt).ToListAsync();
         return Ok(invoices.Select(MapToDto));
     }

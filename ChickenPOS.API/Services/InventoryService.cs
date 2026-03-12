@@ -6,6 +6,15 @@ namespace ChickenPOS.API.Services;
 
 public class InventoryService(AppDbContext db) : IInventoryService
 {
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
+    private static DateTime ToVietnamDate(DateTime utc) =>
+        utc.Add(VietnamOffset).Date;
+
+    private static DateTime VietnamDayStartUtc(DateTime vietnamDate) =>
+        vietnamDate.Subtract(VietnamOffset);
+
+
     public async Task<StockInResponse> StockInAsync(StockInRequest request)
     {
         var product = await db.Products.FindAsync(request.ProductId)
@@ -126,10 +135,10 @@ public class InventoryService(AppDbContext db) : IInventoryService
             query = query.Where(t => t.ProductId == productId.Value);
 
         if (from.HasValue)
-            query = query.Where(t => t.CreatedAt >= from.Value.ToUniversalTime());
+            query = query.Where(t => t.CreatedAt >= VietnamDayStartUtc(from.Value.Date));
 
         if (to.HasValue)
-            query = query.Where(t => t.CreatedAt < to.Value.ToUniversalTime().AddDays(1));
+            query = query.Where(t => t.CreatedAt < VietnamDayStartUtc(to.Value.Date.AddDays(1)));
 
         var total = await query.CountAsync();
         var items = await query
@@ -157,8 +166,9 @@ public class InventoryService(AppDbContext db) : IInventoryService
 
     public async Task<List<TodaySummaryItemDto>> GetTodaySummaryAsync()
     {
-        var today    = DateTime.UtcNow.Date;
-        var tomorrow = today.AddDays(1);
+        var todayVn  = ToVietnamDate(DateTime.UtcNow);
+        var today    = VietnamDayStartUtc(todayVn);
+        var tomorrow = VietnamDayStartUtc(todayVn.AddDays(1));
 
         var grouped = await db.InventoryTransactions
             .Where(t => t.Type == InventoryTransactionType.Sale
